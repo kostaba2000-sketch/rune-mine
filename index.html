@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Idle Mine</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; background: #05020f; color: #e0f7ff; font-family: 'Courier New', monospace; overflow: hidden; user-select: none; }
+body::before { content: ""; position: fixed; inset: -50%; z-index: -1; background:
+  radial-gradient(circle at 20% 30%, rgba(0,255,255,0.25), transparent 40%),
+  radial-gradient(circle at 80% 70%, rgba(255,0,200,0.25), transparent 45%),
+  radial-gradient(circle at 50% 50%, rgba(120,0,255,0.15), transparent 60%);
+  animation: pulse 6s ease-in-out infinite alternate; }
+@keyframes pulse { 0%{transform:scale(1) rotate(0);opacity:.8} 100%{transform:scale(1.2) rotate(15deg);opacity:1} }
+
+.app { height: 100%; display: flex; flex-direction: column; max-width: 520px; margin: 0 auto; }
+
+.top-bar { display: flex; gap: 6px; padding: 8px 10px; background: rgba(0,10,20,0.8); border-bottom: 1px solid rgba(0,255,255,0.3); flex-shrink: 0; }
+.res { flex: 1; text-align: center; font-size: 11px; padding: 5px 3px; border: 1px solid rgba(0,255,255,0.3); border-radius: 8px; background: rgba(0,30,40,0.4); }
+.res-icon { font-size: 13px; }
+.res b { display: block; color: #ff40ff; text-shadow: 0 0 4px #ff40ff; font-size: 12px; margin-top: 2px; }
+
+.content { flex: 1; overflow-y: auto; padding: 10px 12px 90px; }
+.panel { display: none; }
+.panel.active { display: flex; flex-direction: column; gap: 10px; }
+
+h2 { text-align: center; font-size: 17px; letter-spacing: 2px; color: #00ffff; text-shadow: 0 0 5px #00ffff, 0 0 12px #00ffff; }
+.section-title { font-size: 13px; letter-spacing: 2px; color: #ffff00; text-shadow: 0 0 6px #ffff00; margin: 6px 0 2px; text-align: center; }
+.stat { text-align: center; font-size: 13px; color: #fff; text-shadow: 0 0 5px #00ffff; }
+.stat b { color: #ff40ff; text-shadow: 0 0 5px #ff40ff; }
+.substat { text-align: center; font-size: 11px; color: #a0f0ff; }
+
+.stamina-bar { width: 100%; height: 18px; background: rgba(0,20,30,0.7); border: 2px solid #00ffff; border-radius: 10px; overflow: hidden; box-shadow: 0 0 8px #00ffff, inset 0 0 8px rgba(0,255,255,0.3); position: relative; }
+.stamina-fill { height: 100%; background: linear-gradient(90deg, #00ffff, #ff40ff); box-shadow: 0 0 12px #00ffff; transition: width 0.2s; }
+.stamina-text { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #fff; text-shadow: 0 0 4px #000, 0 0 2px #000; font-weight: bold; }
+
+.btn { padding: 14px 22px; font-family: inherit; font-size: 15px; letter-spacing: 1.5px; color: #00ffff; background: rgba(0,20,30,0.6); border: 2px solid #00ffff; border-radius: 12px; box-shadow: 0 0 8px #00ffff, inset 0 0 8px rgba(0,255,255,0.35); text-shadow: 0 0 6px #00ffff; cursor: pointer; transition: 0.15s; width: 100%; }
+.btn:active:not(:disabled) { transform: scale(0.97); background: rgba(0,255,255,0.2); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-big { font-size: 19px; padding: 18px; letter-spacing: 3px; }
+.btn-pink { color: #ff40ff; border-color: #ff40ff; box-shadow: 0 0 8px #ff40ff, inset 0 0 8px rgba(255,64,255,0.35); text-shadow: 0 0 6px #ff40ff; background: rgba(40,0,50,0.5); }
+.btn-yellow { color: #ffff00; border-color: #ffff00; box-shadow: 0 0 8px #ffff00, inset 0 0 8px rgba(255,255,0,0.35); text-shadow: 0 0 6px #ffff00; background: rgba(40,40,0,0.5); }
+.btn-green { color: #40ff90; border-color: #40ff90; box-shadow: 0 0 8px #40ff90, inset 0 0 8px rgba(64,255,144,0.35); text-shadow: 0 0 6px #40ff90; background: rgba(0,40,20,0.5); }
+
+.shop-item { padding: 10px 12px; border: 2px solid rgba(0,255,255,0.4); border-radius: 12px; background: rgba(0,20,30,0.5); display: flex; flex-direction: column; gap: 6px; }
+.shop-item.affordable { border-color: #00ffff; box-shadow: 0 0 10px rgba(0,255,255,0.6); }
+.shop-item.maxed { opacity: 0.5; }
+.shop-header { display: flex; justify-content: space-between; align-items: center; }
+.shop-name { font-size: 13px; color: #00ffff; text-shadow: 0 0 4px #00ffff; }
+.shop-level { font-size: 12px; color: #ff40ff; text-shadow: 0 0 4px #ff40ff; }
+.shop-desc { font-size: 11px; color: #a0f0ff; }
+.shop-buy { padding: 8px; font-family: inherit; font-size: 12px; letter-spacing: 1px; color: #ff40ff; background: rgba(40,0,50,0.6); border: 2px solid #ff40ff; border-radius: 8px; cursor: pointer; width: 100%; }
+.shop-buy:active:not(.disabled) { transform: scale(0.97); }
+.shop-buy.disabled { opacity: 0.35; cursor: not-allowed; filter: grayscale(0.6); }
+
+.bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: rgba(0,10,20,0.95); border-top: 1px solid rgba(0,255,255,0.4); padding: 4px; gap: 2px; z-index: 10; max-width: 520px; margin: 0 auto; }
+.nav-btn { flex: 1; padding: 8px 2px; font-size: 18px; background: transparent; border: 2px solid transparent; border-radius: 10px; color: #00ffff; cursor: pointer; transition: 0.15s; }
+.nav-btn.active { background: rgba(0,255,255,0.15); border-color: #00ffff; box-shadow: 0 0 10px #00ffff; }
+.nav-label { display: block; font-size: 8px; letter-spacing: 0.5px; margin-top: 2px; }
+
+.subtabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.subtab { flex: 1; padding: 8px 4px; font-family: inherit; font-size: 11px; letter-spacing: 1px; color: #00ffff; background: rgba(0,20,30,0.5); border: 2px solid rgba(0,255,255,0.4); border-radius: 8px; cursor: pointer; }
+.subtab.active { background: rgba(0,255,255,0.2); border-color: #00ffff; box-shadow: 0 0 8px #00ffff; }
+.subpanel { display: none; }
+.subpanel.active { display: flex; flex-direction: column; gap: 10px; }
+
+.leaderboard-row { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(0,20,30,0.5); border: 1px solid rgba(0,255,255,0.2); font-size: 12px; }
+.leaderboard-row.me { background: rgba(255,64,255,0.15); border-color: #ff40ff; box-shadow: 0 0 8px #ff40ff; }
+.lb-rank { min-width: 24px; color: #ffff00; font-weight: bold; }
+.lb-name { flex: 1; color: #00ffff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-score { color: #ff40ff; text-shadow: 0 0 4px #ff40ff; }
+
+.league-badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 13px; font-weight: bold; letter-spacing: 1px; }
+.league-progress { width: 100%; height: 14px; background: rgba(0,20,30,0.7); border: 2px solid #00ffff; border-radius: 8px; overflow: hidden; }
+.league-fill { height: 100%; background: linear-gradient(90deg, #00ffff, #ffff00); transition: width 0.3s; }
+
+.clan-member { display: flex; gap: 6px; align-items: center; padding: 4px 8px; font-size: 11px; border-bottom: 1px solid rgba(0,255,255,0.1); }
+.clan-member .name { flex: 1; color: #a0f0ff; }
+.clan-member .contrib { color: #ff40ff; }
+
+.market-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border: 1px solid rgba(0,255,255,0.3); border-radius: 10px; background: rgba(0,20,30,0.5); font-size: 13px; }
+.market-row .price { color: #ffff00; font-weight: bold; }
+.market-row .trend.up { color: #40ff90; }
+.market-row .trend.down { color: #ff4060; }
+
+.toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); padding: 10px 18px; border: 1px solid #00ffff; border-radius: 10px; background: rgba(0,20,30,0.95); color: #00ffff; font-size: 13px; text-shadow: 0 0 6px #00ffff; box-shadow: 0 0 12px #00ffff; opacity: 0; transition: 0.3s; pointer-events: none; z-index: 100; max-width: 90%; text-align: center; }
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top-bar">
+    <div class="res"><span class="res-icon">⛏</span><b id="oreRes">0</b></div>
+    <div class="res"><span class="res-icon">🔩</span><b id="ingotRes">0</b></div>
+    <div class="res"><span class="res-icon">💰</span><b id="moneyRes">0</b></div>
+    <div class="res"><span class="res-icon">🏆</span><b id="leagueRes">Бронза</b></div>
+  </div>
+  <div class="content">
+    <div class="panel active" id="panel-mine">
+      <h2>⛏ ШАХТА</h2>
+      <div class="stat">Кирка: <b id="pickName">Деревянная</b></div>
+      <div class="stat">Доход в сек: <b id="passiveInc">0</b></div>
+      <div class="stat">За тап: <b id="tapInc">1</b></div>
+      <div class="stat">Множитель: <b id="multShow">×1</b></div>
+      <div class="stamina-bar">
+        <div class="stamina-fill" id="staminaFill" style="width:100%"></div>
+        <div class="stamina-text" id="staminaText">10 / 10</div>
+      </div>
+      <button class="btn btn-big" id="btnMine">КОПАТЬ</button>
+      <div class="substat" id="autotapInfo"></div>
+    </div>
+
+    <div class="panel" id="panel-shop">
+      <h2>🛒 МАГАЗИН</h2>
+      <div class="section-title">УЛУЧШЕНИЯ</div>
+      <div id="upgradesList"></div>
+      <div class="section-title">ПРОДАЖА</div>
+      <div id="sellSection"></div>
+      <div class="section-title">ПРЕСТИЖ</div>
+      <div id="prestigeSection"></div>
+    </div>
+
+    <div class="panel" id="panel-smelter">
+      <h2>🔥 ПЛАВИЛЬНЯ</h2>
+      <div class="stat">Курс: <b id="smeltRate">10 → 1</b></div>
+      <div class="stat">Слитков: <b id="smeltIngots">0</b></div>
+      <button class="btn btn-pink" id="btnSmelt1">СПЛАВИТЬ 1</button>
+      <button class="btn btn-pink" id="btnSmelt10">СПЛАВИТЬ 10</button>
+      <button class="btn btn-pink" id="btnSmeltAll">СПЛАВИТЬ ВСЁ</button>
+      <div class="section-title">ПЕЧЬ</div>
+      <div id="smeltUpgrade"></div>
+    </div>
+
+    <div class="panel" id="panel-city">
+      <h2>🏘 ГОРОД</h2>
+      <div class="stat">Доход: <b id="cityIncome">0</b> 💰/час</div>
+      <div class="stat">Домов: <b id="cityCount">0</b></div>
+      <div id="housesList"></div>
+    </div>
+
+    <div class="panel" id="panel-world">
+      <h2>🌍 МИР</h2>
+      <div class="subtabs">
+        <button class="subtab active" data-sub="league">ЛИГА</button>
+        <button class="subtab" data-sub="clan">КЛАН</button>
+        <button class="subtab" data-sub="top">ТОП</button>
+        <button class="subtab" data-sub="market">РЫНОК</button>
+      </div>
+      <div class="subpanel active" id="sub-league">
+        <div class="stat">Текущая лига: <b id="leagueName">Бронза</b></div>
+        <div class="stat">Бонус: <b id="leagueBonus">×1.0</b></div>
+        <div class="stat">До следующей: <b id="leagueNext">—</b></div>
+        <div class="league-progress"><div class="league-fill" id="leagueFill" style="width:0%"></div></div>
+        <div class="substat" id="leagueProgressText"></div>
+      </div>
+
+      <div class="subpanel" id="sub-clan">
+        <div id="clanContent"></div>
+      </div>
+
+      <div class="subpanel" id="sub-top">
+        <div class="stat">Обновляется каждые 30 сек</div>
+        <div id="leaderboard"></div>
+      </div>
+
+      <div class="subpanel" id="sub-market">
+        <div class="stat">Цены обновляются каждые 30 сек</div>
+        <div id="marketContent"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-settings">
+      <h2>⚙️ НАСТРОЙКИ</h2>
+      <button class="btn btn-yellow" id="btnInfo">ℹ️ ИНФО</button>
+      <button class="btn btn-pink" id="btnReset">🗑 СБРОСИТЬ</button>
+      <div class="substat" id="saveInfo"></div>
+    </div>
+  </div>
+
+  <div class="bottom-nav">
+    <button class="nav-btn active" data-tab="mine">⛏<span class="nav-label">ШАХТА</span></button>
+    <button class="nav-btn" data-tab="shop">🛒<span class="nav-label">МАГАЗИН</span></button>
+    <button class="nav-btn" data-tab="smelter">🔥<span class="nav-label">ПЛАВКА</span></button>
+    <button class="nav-btn" data-tab="city">🏘<span class="nav-label">ГОРОД</span></button>
+    <button class="nav-btn" data-tab="world">🌍<span class="nav-label">МИР</span></button>
+    <button class="nav-btn" data-tab="settings">⚙<span class="nav-label">НАСТР</span></button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== TELEGRAM ===== */
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const USER_ID = tg?.initDataUnsafe?.user?.id || "guest";
+const USER_NAME = tg?.initDataUnsafe?.user?.first_name || "Игрок";
+
+/* ===== КОНСТАНТЫ ===== */
+const PICKAXES = [
+  { name: "Деревянная",   income: 1   },
+  { name: "Каменная",     income: 3   },
+  { name: "Железная",     income: 8   },
+  { name: "Золотая",      income: 20  },
+  { name: "Алмазная",     income: 50  },
+  { name: "Мифриловая",   income: 150 },
+  { name: "Обсидиановая", income: 500 },
+  { name: "Титановая",    income: 1500 },
+  { name: "Рунная",       income: 5000 },
+  { name: "Божественная", income: 20000 },
+];
+
+const HOUSES = [
+  { id: "wood",    name: "Деревянный дом", cost: 100,   incomePerHour: 50     },
+  { id: "stone",   name: "Каменный дом",   cost: 400,   incomePerHour: 250    },
+  { id: "brick",   name: "Кирпичный дом",  cost: 1500,  incomePerHour: 1000   },
+  { id: "mansion", name: "Особняк",        cost: 5000,  incomePerHour: 4000   },
+  { id: "estate",  name: "Поместье",       cost: 20000, incomePerHour: 18000  },
+  { id: "tower",   name: "Башня",          cost: 80000, incomePerHour: 80000  },
+  { id: "castle",  name: "Замок",          cost: 300000,incomePerHour: 350000 },
+  { id: "palace",  name: "Дворец",         cost: 1200000,incomePerHour:1500000},
+];
+
+const LEAGUES = [
+  { name: "Бронза",       min: 0,        color: "#cd7f32", bonus: 1.0 },
+  { name: "Серебро",      min: 50,       color: "#c0c0c0", bonus: 1.1 },
+  { name: "Золото",       min: 200,      color: "#ffd700", bonus: 1.2 },
+  { name: "Платина",      min: 1000,     color: "#e5e4e2", bonus: 1.3 },
+  { name: "Алмаз",        min: 5000,     color: "#b9f2ff", bonus: 1.4 },
+  { name: "Мастер",       min: 25000,    color: "#a050ff", bonus: 1.5 },
+  { name: "Грандмастер",  min: 100000,   color: "#ff40ff", bonus: 1.6 },
+  { name: "Легенда",      min: 500000,   color: "#ff4060", bonus: 1.7 },
+  { name: "Мифик",        min: 2000000,  color: "#00ff80", bonus: 1.85 },
+  { name: "Бог",          min: 10000000, color: "#ffff00", bonus: 2.0 },
+];
+
+const NPС_NAMES = ["XxProGamerxX","MinerKing","Alex228","DiamondDigger","GoldRush","ShadowMiner","Dark_Ore","RustyPick","CrystalBoy","IronFist","SkyDriller","TurboMine","CookieMiner","NoobMaster","Creeper","MegaTap","FoxHole","StoneBreaker","LuckyStrike","Volcano","Blaze","Frost","Storm","Ghost","Zephyr","Nova","Onyx","Vortex","Titan","Echo","Ranger","Sniper","Wizard","Knight","Druid","Paladin","Rogue","Bard","Monk","Viking"];
+
+const UPGRADES = [
+  { id: "tapLevel",        name: "Прокачка тапа",       desc: "+50% к силе тапа",                cost: l => Math.floor(50 * Math.pow(1.7, l)),        max: 100 },
+  { id: "pickaxeLevel",    name: "Прокачка кирки",      desc: "Лучше кирка → больше дохода",     cost: l => Math.floor(100 * Math.pow(2.5, l)),       max: PICKAXES.length - 1 },
+  { id: "miningLevel",     name: "Прокачка майнинга",   desc: "+0.5/сек пассивного дохода",      cost: l => Math.floor(100 * Math.pow(1.6, l)),       max: 100 },
+  { id: "multLevel",       name: "Усиление шахты",      desc: "×1.5 ко всему доходу",            cost: l => Math.floor(500 * Math.pow(2.5, l)),       max: 15 },
+  { id: "critLevel",       name: "Крит-удар",           desc: "+5% шанс крита (×10)",            cost: l => Math.floor(200 * Math.pow(1.9, l)),       max: 14 },
+  { id: "depthLevel",      name: "Глубина шахты",       desc: "+4 часа офлайн-дохода",           cost: l => Math.floor(300 * Math.pow(2, l)),         max: 6 },
+  { id: "tapSpeedLevel",   name: "Скорость тапа",       desc: "-50мс к задержке между тапами",   cost: l => Math.floor(300 * Math.pow(2.2, l)),       max: 8 },
+  { id: "staminaMaxLevel", name: "Макс. стамина",       desc: "+5 к макс. стамине",              cost: l => Math.floor(400 * Math.pow(2, l)),         max: 8 },
+  { id: "staminaRegenLevel",name: "Реген стамины",      desc: "-1с к времени восстановления",    cost: l => Math.floor(600 * Math.pow(2.2, l)),       max: 4 },
+  { id: "luckLevel",       name: "Удача",               desc: "+10% шанс доп. +50% руды",        cost: l => Math.floor(800 * Math.pow(1.8, l)),       max: 9 },
+  { id: "moneyMultLevel",  name: "Множитель денег",     desc: "×1.5 к продаже за деньги",        cost: l => Math.floor(1500 * Math.pow(2.5, l)),      max: 20 },
+  { id: "ingotMultLevel",  name: "Множитель слитков",   desc: "×1.5 к продаже слитков",          cost: l => Math.floor(2000 * Math.pow(2.5, l)),      max: 20 },
+  { id: "autoTapLevel",    name: "Автотап",             desc: "Автоматически тапает (30% силы)", cost: l => Math.floor(3000 * Math.pow(2.2, l)),      max: 10 },
+  { id: "autoSmeltLevel",  name: "Автоплавка",          desc: "Автоматически плавит руду",       cost: l => Math.floor(2500 * Math.pow(2.2, l)),      max: 10 },
+  { id: "cityMultLevel",   name: "Множитель города",    desc: "×1.5 к доходу города",            cost: l => Math.floor(5000 * Math.pow(2.5, l)),      max: 15 },
+];
+
+const ORE_SELL_BASE = 0.5;
+const INGOT_SELL_BASE = 15;
+const SMELT_MAX_LEVEL = 8;
+const MAX_INVESTMENTS = 3;
+const INVEST_TIME_SEC = 60;
+const INVEST_RATE = 1.1;
+const MARKET_UPDATE_SEC = 30;
+const TOP_UPDATE_SEC = 30;
+const AUTOSAVE_MS = 3000;
+
+/* ===== СОСТОЯНИЕ ===== */
+const SAVE_KEY = "idle_mine_v3_" + USER_ID;
+let state = load();
+
+function defaultState() {
+  return {
+    ore: 0, ingots: 0, money: 0,
+    pickaxeLevel: 0, tapLevel: 0, miningLevel: 0,
+    multLevel: 0, critLevel: 0, depthLevel: 0,
+    tapSpeedLevel: 0, staminaMaxLevel: 0, staminaRegenLevel: 0,
+    luckLevel: 0, moneyMultLevel: 0, ingotMultLevel: 0,
+    autoTapLevel: 0, autoSmeltLevel: 0, cityMultLevel: 0,
+    smeltLevel: 0, prestige: 0,
+    stamina: 10,
+    houses: {},
+    leagueIndex: 0,
+    clan: null,      // { name, tag, members: [...], contribution: 0, created }
+    market: { orePrice: 0.5, ingotPrice: 15, oreTrend: 0, ingotTrend: 0, lastUpdate: 0 },
+    investments: [], // [{ amount, endTime }]
+    leaderboard: [], // [{ name, score, isMe }]
+    last: Date.now(),
+    totalTaps: 0,
+    totalMined: 0,
+    totalSmelted: 0,
+    totalBuilt: 0,
+  };
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      const def = defaultState();
+      Object.keys(def).forEach(k => { if (!(k in s)) s[k] = def[k]; });
+      s.houses = s.houses || {};
+      s.market = s.market || def.market;
+      s.investments = s.investments || [];
+      s.leaderboard = s.leaderboard || [];
+      return s;
+    }
+  } catch (e) {}
+  return defaultState();
+}
+
+function save() {
+  state.last = Date.now();
+  localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+}
+
+/* ===== ФОРМУЛЫ ===== */
+function baseIncome()      { return PICKAXES[state.pickaxeLevel].income; }
+function multFactor()      {
+  const pres = 1 + state.prestige * 0.25;
+  const league = LEAGUES[state.leagueIndex].bonus;
+  const clan = 1 + Math.min(0.5, (state.clan?.contribution || 0) / 100000);
+  const m = state.multLevel;
+  return Math.pow(1.5, m) * pres * league * clan;
+}
+function tapGain()         {
+  const base = baseIncome() * (1 + state.tapLevel * 0.5) * multFactor();
+  return base;
+}
+function passiveIncome()   { return baseIncome() * (0.1 + state.miningLevel * 0.5) * multFactor(); }
+function critChance()      { return Math.min(0.75, 0.05 + state.critLevel * 0.05); }
+function luckChance()      { return Math.min(0.9, state.luckLevel * 0.1); }
+function offlineCapSec()   { return (8 + state.depthLevel * 4) * 3600; }
+function smeltCost()       { return Math.max(2, 10 - state.smeltLevel); }
+function maxStamina()      { return 10 + state.staminaMaxLevel * 5; }
+function tapCooldownMs()   { return Math.max(100, 500 - state.tapSpeedLevel * 50); }
+function regenSec()        { return Math.max(1, 5 - state.staminaRegenLevel); }
+function autoTapMs()       { return Math.max(500, 3000 - state.autoTapLevel * 250); }
+function autoSmeltMs()     { return Math.max(500, 3000 - state.autoSmeltLevel * 250); }
+function moneyMult()       { return Math.pow(1.5, state.moneyMultLevel); }
+function ingotMult()       { return Math.pow(1.5, state.ingotMultLevel); }
+function cityMult()        { return Math.pow(1.5, state.cityMultLevel); }
+function cityIncomePerHour() { return HOUSES.reduce((s, h) => s + (state.houses[h.id] || 0) * h.incomePerHour * cityMult(), 0); }
+function leagueScore()     { return passiveIncome() * 10 + tapGain(); }
+
+function fmt(n) {
+  n = Math.floor(n);
+  if (n < 1000) return n.toString();
+  if (n < 1e6) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+  if (n < 1e9) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+  if (n < 1e12) return (n / 1e9).toFixed(1).replace(/\.0$/, "") + "B";
+  return (n / 1e12).toFixed(1).replace(/\.0$/, "") + "T";
+}
+
+/* ===== DOM ===== */
+const el = id => document.getElementById(id);
+const DOM = {
+  oreRes: el("oreRes"), ingotRes: el("ingotRes"), moneyRes: el("moneyRes"), leagueRes: el("leagueRes"),
+  pickName: el("pickName"), passiveInc: el("passiveInc"), tapInc: el("tapInc"), multShow: el("multShow"),
+  staminaFill: el("staminaFill"), staminaText: el("staminaText"),
+  btnMine: el("btnMine"), autotapInfo: el("autotapInfo"),
+  smeltRate: el("smeltRate"), smeltIngots: el("smeltIngots"),
+  cityIncome: el("cityIncome"), cityCount: el("cityCount"),
+  leagueName: el("leagueName"), leagueBonus: el("leagueBonus"), leagueNext: el("leagueNext"),
+  leagueFill: el("leagueFill"), leagueProgressText: el("leagueProgressText"),
+};
+
+/* ===== МАГАЗИН ===== */
+const shopEls = {};
+function initShop() {
+  const c = el("upgradesList"); c.innerHTML = "";
+  UPGRADES.forEach(u => {
+    const item = document.createElement("div"); item.className = "shop-item";
+    const h = document.createElement("div"); h.className = "shop-header";
+    const n = document.createElement("span"); n.className = "shop-name"; n.textContent = u.name;
+    const lv = document.createElement("span"); lv.className = "shop-level";
+    h.append(n, lv);
+    const d = document.createElement("div"); d.className = "shop-desc"; d.textContent = u.desc;
+    const b = document.createElement("button"); b.className = "shop-buy";
+    b.onclick = () => buyUpgrade(u.id);
+    item.append(h, d, b); c.appendChild(item);
+    shopEls[u.id] = { item, level: lv, btn: b };
+  });
+}
+function updateShop() {
+  UPGRADES.forEach(u => {
+    const s = shopEls[u.id]; if (!s) return;
+    const lvl = state[u.id];
+    const maxed = lvl >= u.max;
+    const cost = maxed ? Infinity : u.cost(lvl);
+    const affordable = !maxed && state.ore >= cost;
+    s.level.textContent = "Ур. " + lvl + (maxed ? " МАКС" : "");
+    s.btn.textContent = maxed ? "МАКС" : ("КУПИТЬ · " + fmt(cost) + " руды");
+    s.btn.classList.toggle("disabled", !affordable);
+    s.item.classList.toggle("maxed", maxed);
+    s.item.classList.toggle("affordable", affordable);
+  });
+}
+function buyUpgrade(id) {
+  const u = UPGRADES.find(x => x.id === id); if (!u) return;
+  const lvl = state[id]; if (lvl >= u.max) return;
+  const cost = u.cost(lvl); if (state.ore < cost) return;
+  state.ore -= cost; state[id]++;
+  toast(u.name + " → ур. " + state[id]);
+  renderAll(); save();
+}
+
+/* ===== ПРОДАЖА ===== */
+const sellEls = {};
+function initSell() {
+  const c = el("sellSection"); c.innerHTML = "";
+  const defs = [
+    { id: "ore100", can: () => state.ore >= 100,
+      text: () => "ПРОДАТЬ 100 РУДЫ (+" + fmt(100 * ORE_SELL_BASE * moneyMult()) + " 💰)",
+      run: () => { state.ore -= 100; const m = 100 * ORE_SELL_BASE * moneyMult(); state.money += m; toast("+" + fmt(m) + " 💰"); } },
+    { id: "oreAll", can: () => state.ore >= 1,
+      text: () => "ПРОДАТЬ ВСЮ РУДУ (+" + fmt(state.ore * ORE_SELL_BASE * moneyMult()) + " 💰)",
+      run: () => { const m = state.ore * ORE_SELL_BASE * moneyMult(); state.money += m; state.ore = 0; toast("+" + fmt(m) + " 💰"); } },
+    { id: "ingot1", can: () => state.ingots >= 1,
+      text: () => "ПРОДАТЬ 1 СЛИТОК (+" + fmt(INGOT_SELL_BASE * ingotMult()) + " 💰)",
+      run: () => { state.ingots--; const m = INGOT_SELL_BASE * ingotMult(); state.money += m; toast("+" + fmt(m) + " 💰"); } },
+    { id: "ingotAll", can: () => state.ingots >= 1,
+      text: () => "ПРОДАТЬ ВСЕ СЛИТКИ (+" + fmt(state.ingots * INGOT_SELL_BASE * ingotMult()) + " 💰)",
+      run: () => { const m = state.ingots * INGOT_SELL_BASE * ingotMult(); state.money += m; state.ingots = 0; toast("+" + fmt(m) + " 💰"); } },
+  ];
+  defs.forEach(d => {
+    const b = document.createElement("button"); b.className = "shop-buy";
+    b.onclick = () => { if (d.can()) { d.run(); renderAll(); save(); } };
+    c.appendChild(b);
+    sellEls[d.id] = { btn: b, def: d };
+  });
+}
+function updateSell() {
+  Object.values(sellEls).forEach(s => {
+    s.btn.textContent = s.def.text();
+    s.btn.classList.toggle("disabled", !s.def.can());
+  });
+}
+
+/* ===== ПРЕСТИЖ ===== */
+let prestigeEls = null;
+function initPrestige() {
+  const c = el("prestigeSection"); c.innerHTML = "";
+  const item = document.createElement("div"); item.className = "shop-item";
+  const h = document.createElement("div"); h.className = "shop-header";
+  const n = document.createElement("span"); n.className = "shop-name"; n.textContent = "Престиж";
+  const lv = document.createElement("span"); lv.className = "shop-level";
+  h.append(n, lv);
+  const d = document.createElement("div"); d.className = "shop-desc";
+  d.textContent = "Сброс всего. +25% дохода навсегда";
+  const b = document.createElement("button"); b.className = "shop-buy";
+  b.onclick = doPrestige;
+  item.append(h, d, b); c.appendChild(item);
+  prestigeEls = { item, level: lv, btn: b };
+}
+function prestigeCost() { return Math.floor(100000 * Math.pow(5, state.prestige)); }
+function updatePrestige() {
+  if (!prestigeEls) return;
+  const lvl = state.prestige;
+  const maxed = lvl >= 15;
+  const cost = maxed ? Infinity : prestigeCost();
+  const affordable = !maxed && state.ore >= cost;
+  prestigeEls.level.textContent = "Ур. " + lvl + (maxed ? " МАКС" : "");
+  prestigeEls.btn.textContent = maxed ? "МАКС" : ("ПРЕСТИЖ · " + fmt(cost) + " руды");
+  prestigeEls.btn.classList.toggle("disabled", !affordable);
+  prestigeEls.item.classList.toggle("maxed", maxed);
+  prestigeEls.item.classList.toggle("affordable", affordable);
+}
+function doPrestige() {
+  if (state.prestige >= 15) return;
+  const cost = prestigeCost();
+  if (state.ore < cost) return;
+  const np = state.prestige + 1;
+  const saved = { clan: state.clan, leagueIndex: state.leagueIndex, leaderboard: state.leaderboard, market: state.market, houses: {} };
+  state = defaultState();
+  state.prestige = np;
+  state.clan = saved.clan;
+  state.leagueIndex = saved.leagueIndex;
+  state.leaderboard = saved.leaderboard;
+  state.market = saved.market;
+  state.stamina = maxStamina();
+  toast("⚡ ПРЕСТИЖ " + np + "! +" + (np * 25) + "% навсегда");
+  renderAll(); save();
+}
+
+/* ===== ПЛАВИЛЬНЯ ===== */
+let smeltUpgradeEls = null;
+function initSmeltUpgrade() {
+  const c = el("smeltUpgrade"); c.innerHTML = "";
+  const item = document.createElement("div"); item.className = "shop-item";
+  const h = document.createElement("div"); h.className = "shop-header";
+  const n = document.createElement("span"); n.className = "shop-name"; n.textContent = "Плавильная печь";
+  const lv = document.createElement("span"); lv.className = "shop-level";
+  h.append(n, lv);
+  const d = document.createElement("div"); d.className = "shop-desc";
+  const b = document.createElement("button"); b.className = "shop-buy";
+  b.onclick = buySmeltUpgrade;
+  item.append(h, d, b); c.appendChild(item);
+  smeltUpgradeEls = { item, level: lv, desc: d, btn: b };
+}
+function updateSmeltUpgrade() {
+  if (!smeltUpgradeEls) return;
+  const lvl = state.smeltLevel;
+  const maxed = lvl >= SMELT_MAX_LEVEL;
+  const cost = Math.floor(200 * Math.pow(3, lvl));
+  const affordable = !maxed && state.money >= cost;
+  smeltUpgradeEls.level.textContent = "Ур. " + lvl + (maxed ? " МАКС" : "");
+  smeltUpgradeEls.desc.textContent = "-1 руды на слиток (сейчас: " + smeltCost() + " → 1)";
+  smeltUpgradeEls.btn.textContent = maxed ? "МАКС" : ("КУПИТЬ · " + fmt(cost) + " 💰");
+  smeltUpgradeEls.btn.classList.toggle("disabled", !affordable);
+  smeltUpgradeEls.item.classList.toggle("maxed", maxed);
+  smeltUpgradeEls.item.classList.toggle("affordable", affordable);
+}
+function buySmeltUpgrade() {
+  if (state.smeltLevel >= SMELT_MAX_LEVEL) return;
+  const cost = Math.floor(200 * Math.pow(3, state.smeltLevel));
+  if (state.money < cost) return;
+  state.money -= cost; state.smeltLevel++;
+  toast("Печь улучшена!");
+  renderAll(); save();
+}
+function smelt(n) {
+  const cost = smeltCost() * n;
+  if (state.ore < cost) { toast("Не хватает руды"); return; }
+  state.ore -= cost; state.ingots += n; state.totalSmelted += n;
+  toast("+" + n + " 🔩"); renderAll(); save();
+}
+
+/* ===== ГОРОД ===== */
+const houseEls = {};
+function initHouses() {
+  const c = el("housesList"); c.innerHTML = "";
+  HOUSES.forEach(h => {
+    const item = document.createElement("div"); item.className = "shop-item";
+    const hd = document.createElement("div"); hd.className = "shop-header";
+    const n = document.createElement("span"); n.className = "shop-name"; n.textContent = h.name;
+    const cnt = document.createElement("span"); cnt.className = "shop-level";
+    hd.append(n, cnt);
+    const d = document.createElement("div"); d.className = "shop-desc";
+    d.textContent = "Даёт: " + fmt(h.incomePerHour) + " 💰/час";
+    const b = document.createElement("button"); b.className = "shop-buy";
+    b.onclick = () => buildHouse(h.id);
+    item.append(hd, d, b); c.appendChild(item);
+    houseEls[h.id] = { item, count: cnt, btn: b, def: h };
+  });
+}
+function updateHouses() {
+  HOUSES.forEach(h => {
+    const e = houseEls[h.id]; if (!e) return;
+    const cnt = state.houses[h.id] || 0;
+    const affordable = state.ingots >= h.cost;
+    e.count.textContent = "×" + cnt;
+    e.btn.textContent = "ПОСТРОИТЬ · " + fmt(h.cost) + " 🔩";
+    e.btn.classList.toggle("disabled", !affordable);
+    e.item.classList.toggle("affordable", affordable);
+  });
+}
+function buildHouse(id) {
+  const h = HOUSES.find(x => x.id === id);
+  if (!h || state.ingots < h.cost) return;
+  state.ingots -= h.cost;
+  state.houses[id] = (state.houses[id] || 0) + 1;
+  state.totalBuilt++;
+  toast(h.name + " построен!"); renderAll(); save();
+}
+
+/* ===== ЛИГА ===== */
+function updateLeague() {
+  const score = leagueScore();
+  let idx = 0;
+  for (let i = LEAGUES.length - 1; i >= 0; i--) {
+    if (score >= LEAGUES[i].min) { idx = i; break; }
+  }
+  if (idx > state.leagueIndex) {
+    state.leagueIndex = idx;
+    toast("🏆 Новая лига: " + LEAGUES[idx].name + "! +" + Math.round((LEAGUES[idx].bonus - 1) * 100) + "% дохода");
+    save();
+  }
+}
+function renderLeague() {
+  const cur = LEAGUES[state.leagueIndex];
+  const next = LEAGUES[state.leagueIndex + 1];
+  DOM.leagueName.textContent = cur.name;
+  DOM.leagueName.style.color = cur.color;
+  DOM.leagueName.style.textShadow = "0 0 8px " + cur.color;
+  DOM.leagueRes.textContent = cur.name;
+  DOM.leagueBonus.textContent = "×" + cur.bonus.toFixed(2);
+
+  const score = leagueScore();
+  if (next) {
+    const range = next.min - cur.min;
+    const progress = Math.min(1, (score - cur.min) / range);
+    DOM.leagueFill.style.width = (progress * 100) + "%";
+    DOM.leagueNext.textContent = next.name + " (" + fmt(next.min) + " очков)";
+    DOM.leagueProgressText.textContent = fmt(score) + " / " + fmt(next.min) + " очков";
+  } else {
+    DOM.leagueFill.style.width = "100%";
+    DOM.leagueNext.textContent = "МАКСИМУМ";
+    DOM.leagueProgressText.textContent = fmt(score) + " очков";
+  }
+}
+
+/* ===== КЛАН ===== */
+function genClanMembers() {
+  const count = 8 + Math.floor(Math.random() * 8);
+  const pool = [...NPС_NAMES].sort(() => Math.random() - 0.5);
+  const members = [];
+  for (let i = 0; i < count; i++) {
+    members.push({
+      name: pool[i % pool.length],
+      contrib: Math.floor(Math.random() * 50000) + 1000,
+    });
+  }
+  return members;
+}
+
+function renderClan() {
+  const c = el("clanContent");
+  if (!state.clan) {
+    c.innerHTML = "";
+    const item = document.createElement("div"); item.className = "shop-item";
+    item.innerHTML = '<div class="shop-desc" style="text-align:center;padding:8px">У тебя нет клана. Создай свой или присоединись к случайному.</div>';
+    const b1 = document.createElement("button"); b1.className = "shop-buy"; b1.textContent = "СОЗДАТЬ КЛАН (1000 руды)";
+    b1.onclick = createClan;
+    const b2 = document.createElement("button"); b2.className = "shop-buy"; b2.textContent = "СЛУЧАЙНЫЙ КЛАН (бесплатно)";
+    b2.onclick = joinRandomClan;
+    item.append(b1, b2);
+    c.appendChild(item);
+    return;
+  }
+
+  const clan = state.clan;
+  c.innerHTML = "";
+  const info = document.createElement("div"); info.className = "shop-item";
+  info.innerHTML =
+    '<div class="shop-header"><span class="shop-name">' + clan.name + ' [' + clan.tag + ']</span>' +
+    '<span class="shop-level">' + (clan.members.length + 1) + ' чел.</span></div>' +
+    '<div class="shop-desc">Твой вклад: ' + fmt(clan.contribution) + ' · Бонус: ×' + (1 + Math.min(0.5, clan.contribution / 100000)).toFixed(2) + '</div>';
+  const bContrib = document.createElement("button"); bContrib.className = "shop-buy";
+  bContrib.textContent = "ВНЕСТИ 1000 РУДЫ (+1000 вклада)";
+  bContrib.onclick = contributeClan;
+  info.appendChild(bContrib);
+  const bContrib2 = document.createElement("button"); bContrib2.className = "shop-buy";
+  bContrib2.textContent = "ВНЕСТИ ВСЮ РУДУ";
+  bContrib2.onclick = contributeAll;
+  info.appendChild(bContrib2);
+  const bLeave = document.createElement("button"); bLeave.className = "shop-buy";
+  bLeave.textContent = "ПОКИНУТЬ КЛАН";
+  bLeave.onclick = leaveClan;
+  info.appendChild(bLeave);
+  c.appendChild(info);
+
+  const title = document.createElement("div"); title.className = "section-title"; title.textContent = "УЧАСТНИКИ";
+  c.appendChild(title);
+
+  const membersList = document.createElement("div");
+  const all = [{ name: USER_NAME + " (ты)", contrib: clan.contribution, isMe: true }, ...clan.members];
+  all.sort((a, b) => b.contrib - a.contrib);
+  all.forEach(m => {
+    const row = document.createElement("div"); row.className = "clan-member";
+    row.innerHTML = '<span class="name">' + m.name + '</span><span class="contrib">' + fmt(m.contrib) + '</span>';
+    if (m.isMe) row.style.background = "rgba(255,64,255,0.1)";
+    membersList.appendChild(row);
+  });
+  c.appendChild(membersList);
+}
+
+function createClan() {
+  if (state.clan) return;
+  if (state.ore < 1000) { toast("Нужно 1000 руды"); return; }
+  state.ore -= 1000;
+  const names = ["OreHunters", "MineLords", "GoldenGuild", "IronLegion", "CrystalOrder", "ShadowMiners", "DeepDiggers", "StoneEmpire"];
+  const tags = ["ORE", "MINE", "GG", "IL", "CO", "SM", "DD", "SE"];
+  const idx = Math.floor(Math.random() * names.length);
+  state.clan = {
+    name: names[idx],
+    tag: tags[idx],
+    members: genClanMembers(),
+    contribution: 0,
+    created: Date.now(),
+  };
+  toast("Клан создан!");
+  renderClan(); renderAll(); save();
+}
+
+function joinRandomClan() {
+  if (state.clan) return;
+  createClan();
+}
+
+function contributeClan() {
+  if (!state.clan) return;
+  if (state.ore < 1000) { toast("Мало руды"); return; }
+  state.ore -= 1000;
+  state.clan.contribution += 1000;
+  toast("Вклад +1000");
+  renderClan(); renderAll(); save();
+}
+
+function contributeAll() {
+  if (!state.clan) return;
+  const amt = Math.floor(state.ore);
+  if (amt < 1) return;
+  state.ore -= amt;
+  state.clan.contribution += amt;
+  toast("Вклад +" + fmt(amt));
+  renderClan(); renderAll(); save();
+}
+
+function leaveClan() {
+  if (!state.clan) return;
+  if (!confirm("Покинуть клан? Вклад сгорит.")) return;
+  state.clan = null;
+  renderClan(); renderAll(); save();
+}
+
+/* ===== ТОП (ЛИДЕРБОРД) ===== */
+function genLeaderboard() {
+  const base = Math.max(1000, leagueScore() * 1.5);
+  const list = [];
+  for (let i = 0; i < 30; i++) {
+    const name = NPС_NAMES[i % NPС_NAMES.length] + (Math.random() < 0.3 ? Math.floor(Math.random() * 100) : "");
+    const score = Math.floor(base * (0.3 + Math.random() * 2.5));
+    list.push({ name, score, isMe: false });
+  }
+  list.push({ name: USER_NAME + " (ты)", score: Math.floor(leagueScore() * 10), isMe: true });
+  list.sort((a, b) => b.score - a.score);
+  state.leaderboard = list.slice(0, 50);
+  state.leaderboard.forEach((e, i) => e.rank = i + 1);
+}
+
+function renderLeaderboard() {
+  const c = el("leaderboard");
+  c.innerHTML = "";
+  if (state.leaderboard.length === 0) {
+    c.innerHTML = '<div class="shop-desc" style="text-align:center">Нажми «Обновить» чтобы увидеть топ</div>';
+    const b = document.createElement("button"); b.className = "shop-buy"; b.textContent = "ОБНОВИТЬ ТОП";
+    b.onclick = () => { genLeaderboard(); renderLeaderboard(); save(); };
+    c.appendChild(b);
+    return;
+  }
+  state.leaderboard.forEach(e => {
+    const row = document.createElement("div");
+    row.className = "leaderboard-row" + (e.isMe ? " me" : "");
+    row.innerHTML = '<span class="lb-rank">#' + e.rank + '</span><span class="lb-name">' + e.name + '</span><span class="lb-score">' + fmt(e.score) + '</span>';
+    c.appendChild(row);
+  });
+  const b = document.createElement("button"); b.className = "shop-buy"; b.style.marginTop = "8px";
+  b.textContent = "ОБНОВИТЬ ТОП";
+  b.onclick = () => { genLeaderboard(); renderLeaderboard(); save(); };
+  c.appendChild(b);
+}
+
+/* ===== РЫНОК ===== */
+function updateMarketPrices() {
+  const m = state.market;
+  const now = Date.now();
+  if (now - m.lastUpdate < MARKET_UPDATE_SEC * 1000) return;
+
+  const oldOre = m.orePrice;
+  const oldIngot = m.ingotPrice;
+
+  m.orePrice = +(0.3 + Math.random() * 0.7).toFixed(2);
+  m.ingotPrice = +(10 + Math.random() * 15).toFixed(2);
+
+  m.oreTrend = m.orePrice > oldOre ? 1 : (m.orePrice < oldOre ? -1 : 0);
+  m.ingotTrend = m.ingotPrice > oldIngot ? 1 : (m.ingotPrice < oldIngot ? -1 : 0);
+  m.lastUpdate = now;
+}
+
+function renderMarket() {
+  updateMarketPrices();
+  const c = el("marketContent");
+  c.innerHTML = "";
+  const m = state.market;
+
+  const mkRow = (label, price, trend, actionLabel, onClick, disabled) => {
+    const row = document.createElement("div"); row.className = "market-row";
+    const trendIcon = trend > 0 ? "📈" : trend < 0 ? "📉" : "➖";
+    const trendClass = trend > 0 ? "up" : trend < 0 ? "down" : "";
+    row.innerHTML = '<span>' + label + '</span><span class="price">' + price.toFixed(2) + ' 💰 <span class="trend ' + trendClass + '">' + trendIcon + '</span></span>';
+    const b = document.createElement("button"); b.className = "shop-buy"; b.textContent = actionLabel;
+    b.classList.toggle("disabled", disabled);
+    b.onclick = onClick;
+    const wrap = document.createElement("div"); wrap.className = "shop-item";
+    wrap.append(row, b);
+    c.appendChild(wrap);
+  };
+
+  // продажа руды по рыночной цене
+  mkRow("⛏ Руда (за 1 шт.)", m.orePrice * moneyMult(), m.oreTrend,
+    "ПРОДАТЬ 100 РУДЫ (+" + fmt(100 * m.orePrice * moneyMult()) + " 💰)",
+    () => { if (state.ore >= 100) { state.ore -= 100; state.money += 100 * m.orePrice * moneyMult(); toast("Продано!"); renderAll(); save(); } },
+    state.ore < 100);
+
+  mkRow("⛏ Руда (за 1 шт.)", m.orePrice * moneyMult(), m.oreTrend,
+    "ПРОДАТЬ ВСЮ РУДУ (+" + fmt(state.ore * m.orePrice * moneyMult()) + " 💰)",
+    () => { if (state.ore >= 1) { state.money += state.ore * m.orePrice * moneyMult(); state.ore = 0; toast("Продано!"); renderAll(); save(); } },
+    state.ore < 1);
+
+  mkRow("🔩 Слиток (за 1 шт.)", m.ingotPrice * ingotMult(), m.ingotTrend,
+    "ПРОДАТЬ ВСЕ СЛИТКИ (+" + fmt(state.ingots * m.ingotPrice * ingotMult()) + " 💰)",
+    () => { if (state.ingots >= 1) { state.money += state.ingots * m.ingotPrice * ingotMult(); state.ingots = 0; toast("Продано!"); renderAll(); save(); } },
+    state.ingots < 1);
+
+  // инвестиции
+  const invTitle = document.createElement("div"); invTitle.className = "section-title"; invTitle.textContent = "ИНВЕСТИЦИИ";
+  c.appendChild(invTitle);
+
+  const activeInv = state.investments.filter(i => i.endTime > Date.now());
+  const doneInv = state.investments.filter(i => i.endTime <= Date.now());
+
+  // завершённые
+  doneInv.forEach((inv, i) => {
+    const total = inv.amount * INVEST_RATE;
+    const row = document.createElement("div"); row.className = "shop-item";
+    row.innerHTML = '<div class="shop-header"><span class="shop-name">Инвестиция завершена</span><span class="shop-level">+'+fmt(total - inv.amount)+' 💰</span></div>';
+    const b = document.createElement("button"); b.className = "shop-buy"; b.textContent = "ЗАБРАТЬ " + fmt(total) + " 💰";
+    b.onclick = () => {
+      state.money += total;
+      const idx = state.investments.indexOf(inv);
+      if (idx >= 0) state.investments.splice(idx, 1);
+      toast("Получено +" + fmt(total) + " 💰");
+      renderMarket(); renderAll(); save();
+    };
+    row.appendChild(b);
+    c.appendChild(row);
+  });
+
+  // активные
+  activeInv.forEach(inv => {
+    const left = Math.max(0, Math.ceil((inv.endTime - Date.now()) / 1000));
+    const row = document.createElement("div"); row.className = "shop-item";
+    row.innerHTML = '<div class="shop-header"><span class="shop-name">Инвестиция</span><span class="shop-level">' + fmt(inv.amount) + ' 💰</span></div>' +
+      '<div class="shop-desc">Вернётся через ' + left + ' сек · получишь ' + fmt(inv.amount * INVEST_RATE) + ' 💰</div>';
+    c.appendChild(row);
+  });
+
+  // создание инвестиции
+  if (activeInv.length < MAX_INVESTMENTS) {
+    const invCreate = document.createElement("div"); invCreate.className = "shop-item";
+    const d = document.createElement("div"); d.className = "shop-desc"; d.textContent = "Вложить деньги под +10% через 60 сек";
+    invCreate.appendChild(d);
+    [1000, 10000, 100000].forEach(amt => {
+      const b = document.createElement("button"); b.className = "shop-buy";
+      b.textContent = "ВЛОЖИТЬ " + fmt(amt) + " 💰";
+      b.classList.toggle("disabled", state.money < amt);
+      b.onclick = () => {
+        if (state.money < amt) return;
+        state.money -= amt;
+        state.investments.push({ amount: amt, endTime: Date.now() + INVEST_TIME_SEC * 1000 });
+        toast("Инвестировано " + fmt(amt) + " 💰");
+        renderMarket(); renderAll(); save();
+      };
+      invCreate.appendChild(b);
+    });
+    c.appendChild(invCreate);
+  }
+}
+
+/* ===== ТАП (АНТИСПАМ + СТАМИНА) ===== */
+let tapLocked = false;
+function doTap() {
+  if (tapLocked) return;
+  if (state.stamina < 1) return;
+
+  state.stamina--;
+  state.totalTaps++;
+  let gain = tapGain();
+  let crit = Math.random() < critChance();
+  if (crit) gain *= 10;
+
+  // удача
+  let lucky = Math.random() < luckChance();
+  if (lucky) gain *= 1.5;
+
+  state.ore += gain;
+  state.totalMined += gain;
+  let msg = (crit ? "⚡ КРИТ!" : "") + (lucky ? "🍀 УДАЧА!" : "") + " +" + fmt(gain);
+  toast(msg);
+
+  tapLocked = true;
+  DOM.btnMine.disabled = true;
+  DOM.btnMine.textContent = "КОПАЕМ ГЛУБЖЕ...";
+  setTimeout(() => {
+    tapLocked = false;
+    if (state.stamina > 0) { DOM.btnMine.disabled = false; DOM.btnMine.textContent = "КОПАТЬ"; }
+    renderAll();
+  }, tapCooldownMs());
+
+  renderAll(); save();
+}
+DOM.btnMine.onclick = doTap;
+
+/* ===== РЕГЕН СТАМИНЫ ===== */
+let regenAccum = 0;
+function regenTick() {
+  if (state.stamina < maxStamina()) {
+    regenAccum++;
+    if (regenAccum >= regenSec()) {
+      regenAccum = 0;
+      state.stamina++;
+    }
+  } else {
+    regenAccum = 0;
+  }
+}
+
+/* ===== АВТОТАП / АВТОПЛАВКА ===== */
+let lastAutoTap = 0, lastAutoSmelt = 0;
+function autoTick() {
+  const now = Date.now();
+  if (state.autoTapLevel > 0 && now - lastAutoTap >= autoTapMs()) {
+    lastAutoTap = now;
+    if (state.stamina > 0) {
+      // автотап не тратит стамину, но даёт 30% силы
+      state.stamina = Math.max(0, state.stamina - 0); // не тратит
+      const gain = tapGain() * 0.3;
+      state.ore += gain;
+      state.totalMined += gain;
+    }
+  }
+  if (state.autoSmeltLevel > 0 && now - lastAutoSmelt >= autoSmeltMs()) {
+    lastAutoSmelt = now;
+    const cost = smeltCost();
+    if (state.ore >= cost) {
+      state.ore -= cost;
+      state.ingots++;
+      state.totalSmelted++;
+    }
+  }
+}
+
+/* ===== РЕНДЕР ===== */
+function renderAll() {
+  DOM.oreRes.textContent = fmt(state.ore);
+  DOM.ingotRes.textContent = fmt(state.ingots);
+  DOM.moneyRes.textContent = fmt(state.money);
+
+  DOM.pickName.textContent = PICKAXES[state.pickaxeLevel].name;
+  DOM.passiveInc.textContent = passiveIncome().toFixed(2);
+  DOM.tapInc.textContent = tapGain().toFixed(2);
+  DOM.multShow.textContent = "×" + multFactor().toFixed(2);
+
+  const ms = maxStamina();
+  DOM.staminaFill.style.width = (state.stamina / ms * 100) + "%";
+  DOM.staminaText.textContent = state.stamina + " / " + ms;
+
+  if (state.stamina <= 0 && !tapLocked) {
+    DOM.btnMine.disabled = true;
+    DOM.btnMine.textContent = "ОТДЫХ...";
+  } else if (state.stamina > 0 && !tapLocked) {
+    DOM.btnMine.disabled = false;
+    DOM.btnMine.textContent = "КОПАТЬ";
+  }
+
+  if (state.autoTapLevel > 0) {
+    DOM.autotapInfo.textContent = "🤖 Автотап каждые " + (autoTapMs() / 1000).toFixed(1) + "с (30% силы)";
+  } else {
+    DOM.autotapInfo.textContent = "";
+  }
+
+  updateShop(); updateSell(); updatePrestige();
+  updateLeague(); renderLeague();
+
+  DOM.smeltRate.textContent = smeltCost() + " → 1";
+  DOM.smeltIngots.textContent = fmt(state.ingots);
+  updateSmeltUpgrade();
+
+  DOM.cityIncome.textContent = fmt(cityIncomePerHour());
+  DOM.cityCount.textContent = Object.values(state.houses).reduce((s, v) => s + v, 0);
+  updateHouses();
+
+  el("saveInfo").textContent = "Тапов: " + fmt(state.totalTaps) + " · Добыто: " + fmt(state.totalMined) + " · Сплавлено: " + fmt(state.totalSmelted) + " · Построено: " + state.totalBuilt;
+}
+
+/* ===== ОФЛАЙН ===== */
+function collectOffline() {
+  const now = Date.now();
+  const sec = Math.min((now - state.last) / 1000, offlineCapSec());
+  const oreGain = sec * passiveIncome();
+  const moneyGain = sec / 3600 * cityIncomePerHour();
+  state.ore += oreGain;
+  state.money += moneyGain;
+  state.last = now;
+  return { ore: oreGain, money: moneyGain };
+}
+
+/* ===== TOAST ===== */
+function toast(msg) {
+  const t = el("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove("show"), 1400);
+}
+
+/* ===== ИНИТ ===== */
+initShop(); initSell(); initPrestige(); initSmeltUpgrade(); initHouses();
+
+el("btnSmelt1").onclick = () => smelt(1);
+el("btnSmelt10").onclick = () => smelt(10);
+el("btnSmeltAll").onclick = () => {
+  const n = Math.floor(state.ore / smeltCost());
+  if (n < 1) { toast("Не хватает руды"); return; }
+  smelt(n);
+};
+
+el("btnInfo").onclick = () => toast("Idle Mine: копай, плавь, строй, качайся, торгуй!");
+el("btnReset").onclick = () => {
+  if (confirm("Сбросить весь прогресс ВКЛЮЧАЯ КЛАН?")) {
+    state = defaultState();
+    state.stamina = maxStamina();
+    renderAll(); renderClan(); renderLeaderboard(); renderMarket(); save();
+    toast("Прогресс сброшен");
+  }
+};
+
+document.querySelectorAll(".nav-btn").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    el("panel-" + btn.dataset.tab).classList.add("active");
+    if (btn.dataset.tab === "world") {
+      renderLeague(); renderClan(); renderLeaderboard(); renderMarket();
+    }
+    renderAll();
+  };
+});
+
+document.querySelectorAll(".subtab").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".subtab").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".subpanel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    el("sub-" + btn.dataset.sub).classList.add("active");
+    if (btn.dataset.sub === "clan") renderClan();
+    if (btn.dataset.sub === "top") renderLeaderboard();
+    if (btn.dataset.sub === "market") renderMarket();
+  };
+});
+
+/* ===== СТАРТ ===== */
+state.stamina = Math.min(state.stamina, maxStamina());
+if (state.stamina < 0) state.stamina = maxStamina();
+
+// Применить бонусы лиги
+updateLeague();
+
+// Офлайн
+const offline = collectOffline();
+renderAll(); save();
+
+if (offline.ore > 1 || offline.money > 1) {
+  let msg = "⏳ Офлайн: ";
+  const parts = [];
+  if (offline.ore > 1) parts.push("⛏ +" + fmt(offline.ore));
+  if (offline.money > 1) parts.push("💰 +" + fmt(offline.money));
+  toast(msg + parts.join(" · "));
+}
+
+// Начальный лидерборд
+if (state.leaderboard.length === 0) genLeaderboard();
+renderLeaderboard();
+
+// Рынок
+if (state.market.lastUpdate === 0) state.market.lastUpdate = Date.now() - MARKET_UPDATE_SEC * 1000;
+renderMarket();
+
+/* ===== ТИКИ ===== */
+let lastTick = Date.now();
+setInterval(() => {
+  const now = Date.now();
+  const dt = (now - lastTick) / 1000;
+  lastTick = now;
+  state.ore += passiveIncome() * dt;
+  state.money += cityIncomePerHour() / 3600 * dt;
+  state.last = now;
+  regenTick();
+  autoTick();
+  updateLeague();
+  renderAll();
+}, 200);
+
+// Обновление рынка и топа
+setInterval(() => {
+  updateMarketPrices();
+  if (el("sub-market").classList.contains("active")) renderMarket();
+}, 5000);
+
+setInterval(() => {
+  genLeaderboard();
+  if (el("sub-top").classList.contains("active")) renderLeaderboard();
+}, TOP_UPDATE_SEC * 1000);
+
+// Автосохранение
+setInterval(save, AUTOSAVE_MS);
+document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+window.addEventListener("beforeunload", save);
+</script>
+</body>
+</html>
