@@ -707,5 +707,6 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden){regenEner
 if(window.Telegram?.WebApp){try{window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();window.Telegram.WebApp.onEvent("activated",()=>{regenEnergy();render();});}catch(e){}}
 ensureDailyReset();syncMyPlayer();initRealtimeListeners();applyCustomBg();switchTab("mine");
 </script>
+<script src="winter.js"></script>
 </body>
 </html>
